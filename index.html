@@ -1,0 +1,1306 @@
+<!-- 
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Mapa Ontológico Integral — El laberinto de la soledad</title>
+
+<style>
+html,body{
+margin:0;
+padding:0;
+overflow:hidden;
+background:#0b0f14;
+font-family:Arial;
+}
+canvas{display:block;}
+
+#panel{
+position:fixed;
+top:10px;
+left:10px;
+background:rgba(0,0,0,.85);
+padding:10px;
+border-radius:8px;
+color:white;
+font-size:12px;
+width:260px;
+}
+
+#meaningBox{
+margin-top:10px;
+padding:8px;
+background:#111;
+border-radius:6px;
+min-height:70px;
+font-size:12px;
+color:#9be7ff;
+}
+</style>
+</head>
+
+<body>
+
+<div id="panel">
+<b>Concepto seleccionado</b>
+<div id="meaningBox">
+Haz clic en un nodo para ver su significado ontológico.
+</div>
+
+<hr>
+<b>Capítulos</b><br><br>
+
+<button onclick="filterChapter('all')">Todos</button><br><br>
+
+<button onclick="filterChapter('apendice')">Apéndice</button><br>
+<button onclick="filterChapter('pachuco')">Pachuco</button><br>
+<button onclick="filterChapter('mascaras')">Máscaras</button><br>
+<button onclick="filterChapter('todos')">Todos Santos</button><br>
+<button onclick="filterChapter('malinche')">Malinche</button><br>
+<button onclick="filterChapter('conquista')">Conquista</button><br>
+<button onclick="filterChapter('independencia')">Independencia</button><br>
+<button onclick="filterChapter('inteligencia')">Inteligencia</button><br>
+<button onclick="filterChapter('modernidad')">Modernidad</button>
+
+</div>
+
+<canvas id="canvas"></canvas>
+
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+canvas.width=innerWidth;
+canvas.height=innerHeight;
+
+let offsetX=0,offsetY=0,scale=1;
+let selectedNode=null;
+let activeChapter="all";
+
+let dragging=false,startX,startY;
+
+const meaningBox=document.getElementById("meaningBox");
+
+//////////////////////////////////////////////////
+// CAPAS
+//////////////////////////////////////////////////
+const layerColors={
+identidad:"#2196F3",
+simbolo:"#9C27B0",
+historia:"#FF9800",
+politica:"#4CAF50",
+ritual:"#FFC107",
+lenguaje:"#F44336",
+metafisica:"#9E9E9E"
+};
+
+//////////////////////////////////////////////////
+// NODOS (60 TOTAL)
+//////////////////////////////////////////////////
+const nodes=[
+
+
+// ================= APÉNDICE =================
+{ id:1,label:"Soledad",x:0,y:0,layer:"metafisica",chapter:"apendice",
+meaning:"Condición ontológica central del mexicano: conciencia de separación y ruptura con el mundo."},
+
+{ id:2,label:"Comunión",x:150,y:90,layer:"metafisica",chapter:"apendice",
+meaning:"Instante donde el individuo rompe su aislamiento mediante lo colectivo."},
+
+{ id:3,label:"Otredad",x:-150,y:90,layer:"metafisica",chapter:"apendice",
+meaning:"El mexicano se reconoce al confrontarse con el otro."},
+
+{ id:56,label:"Destino",x:-100,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Sensación de inevitabilidad histórica."},
+
+{ id:57,label:"Esperanza",x:80,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Apertura hacia reconciliación."},
+
+{ id:58,label:"Reconciliación",x:200,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Posibilidad de superar la escisión."},
+
+{ id:59,label:"Universalidad",x:340,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Integración del mexicano al mundo."},
+
+{ id:60,label:"Ser mexicano",x:0,y:700,layer:"metafisica",chapter:"apendice",
+meaning:"Síntesis dinámica de historia, símbolo y existencia."},
+
+// ================= CAP 1 — PACHUCO =================
+{ id:4,label:"Pachuco",x:-700,y:-260,layer:"identidad",chapter:"pachuco",meaning:"Figura límite que expresa negación identitaria."},
+{ id:5,label:"Extranjería",x:-580,y:-120,layer:"identidad",chapter:"pachuco",meaning:"No pertenecer plenamente a ningún mundo cultural."},
+{ id:6,label:"Negación cultural",x:-760,y:-80,layer:"simbolo",chapter:"pachuco",meaning:"Rechazo simbólico del origen."},
+{ id:32,label:"Rebeldía",x:-820,y:-240,layer:"identidad",chapter:"pachuco",meaning:"Afirmación mediante oposición."},
+{ id:33,label:"Desarraigo",x:-820,y:-140,layer:"metafisica",chapter:"pachuco",meaning:"Pérdida del vínculo histórico."},
+{ id:34,label:"Afirmación negativa",x:-640,y:-360,layer:"simbolo",chapter:"pachuco",meaning:"Construcción del yo negando."},
+
+// ================= CAP 2 — MÁSCARAS =================
+{ id:7,label:"Máscara",x:-260,y:-320,layer:"simbolo",chapter:"mascaras",meaning:"Defensa social contra la exposición interior."},
+{ id:8,label:"Silencio",x:40,y:-320,layer:"lenguaje",chapter:"mascaras",meaning:"Lenguaje negativo que protege la intimidad."},
+{ id:9,label:"Disimulo",x:-120,y:-180,layer:"simbolo",chapter:"mascaras",meaning:"Conducta social basada en ocultarse."},
+{ id:10,label:"Reserva",x:-260,y:-80,layer:"identidad",chapter:"mascaras",meaning:"Autocontrol emocional como norma cultural."},
+{ id:30,label:"Honor",x:-340,y:-420,layer:"identidad",chapter:"mascaras",meaning:"Valor asociado al control del yo."},
+{ id:31,label:"Simulación",x:-60,y:-420,layer:"simbolo",chapter:"mascaras",meaning:"Representación social protectora."},
+
+// ================= CAP 3 — TODOS SANTOS =================
+{ id:11,label:"Fiesta",x:-420,y:240,layer:"ritual",chapter:"todos",meaning:"Explosión colectiva que suspende el orden social."},
+{ id:12,label:"Muerte",x:-120,y:280,layer:"ritual",chapter:"todos",meaning:"Presencia familiar integrada a la vida mexicana."},
+{ id:13,label:"Ritual colectivo",x:-260,y:360,layer:"ritual",chapter:"todos",meaning:"Comunión social que elimina jerarquías."},
+{ id:35,label:"Sacrificio",x:-520,y:420,layer:"ritual",chapter:"todos",meaning:"Entrega simbólica al grupo."},
+{ id:36,label:"Catarsis",x:-300,y:460,layer:"ritual",chapter:"todos",meaning:"Liberación emocional colectiva."},
+{ id:37,label:"Dualidad vida-muerte",x:-80,y:420,layer:"metafisica",chapter:"todos",meaning:"Unidad simbólica entre existencia y fin."},
+
+// ================= CAP 4 — MALINCHE =================
+{ id:14,label:"La Malinche",x:260,y:140,layer:"historia",chapter:"malinche",meaning:"Símbolo del origen conflictivo del mexicano."},
+{ id:15,label:"Chingar",x:120,y:-80,layer:"lenguaje",chapter:"malinche",meaning:"Lenguaje de dominio y ruptura."},
+{ id:16,label:"Hijo de la Chingada",x:120,y:40,layer:"simbolo",chapter:"malinche",meaning:"Identidad marcada por una herida originaria."},
+{ id:17,label:"Herida histórica",x:340,y:40,layer:"historia",chapter:"malinche",meaning:"Trauma simbólico de la conquista."},
+{ id:29,label:"Vergüenza",x:240,y:-40,layer:"metafisica",chapter:"malinche",meaning:"Sentimiento profundo ligado al origen."},
+{ id:39,label:"Madre herida",x:420,y:-40,layer:"simbolo",chapter:"malinche",meaning:"Figura materna asociada al abandono."},
+
+// ================= CAP 5 — CONQUISTA =================
+{ id:18,label:"Conquista",x:520,y:-140,layer:"historia",chapter:"conquista",meaning:"Evento fundador de la ruptura cultural."},
+{ id:19,label:"Colonización",x:660,y:-40,layer:"historia",chapter:"conquista",meaning:"Imposición estructural europea."},
+{ id:20,label:"Mestizaje",x:520,y:40,layer:"identidad",chapter:"conquista",meaning:"Síntesis conflictiva de dos mundos."},
+{ id:38,label:"Violencia simbólica",x:420,y:140,layer:"historia",chapter:"conquista",meaning:"Interpretación cultural de la conquista."},
+{ id:40,label:"Identidad escindida",x:540,y:140,layer:"identidad",chapter:"conquista",meaning:"Ser dividido entre pasado y presente."},
+{ id:41,label:"Memoria histórica",x:600,y:-240,layer:"historia",chapter:"conquista",meaning:"Conciencia del pasado colectivo."},
+{ id:42,label:"Tradición",x:680,y:-320,layer:"historia",chapter:"conquista",meaning:"Continuidad simbólica cultural."},
+{ id:43,label:"Ruptura",x:760,y:-320,layer:"metafisica",chapter:"conquista",meaning:"Discontinuidad existencial."},
+
+// ================= CAP 6 — INDEPENDENCIA =================
+{ id:21,label:"Independencia",x:780,y:80,layer:"politica",chapter:"independencia",meaning:"Intento de afirmación nacional."},
+{ id:22,label:"Revolución",x:720,y:240,layer:"politica",chapter:"independencia",meaning:"Búsqueda violenta de justicia social."},
+{ id:23,label:"Proyecto nacional",x:600,y:320,layer:"politica",chapter:"independencia",meaning:"Intento moderno de identidad colectiva."},
+{ id:44,label:"Nacionalismo",x:840,y:180,layer:"politica",chapter:"independencia",meaning:"Intento de cohesión simbólica."},
+{ id:45,label:"Estado moderno",x:860,y:260,layer:"politica",chapter:"independencia",meaning:"Organización racional del poder."},
+
+// ================= CAP 7 — INTELIGENCIA =================
+{ id:24,label:"Intelectual mexicano",x:-520,y:-40,layer:"politica",chapter:"inteligencia",meaning:"Conciencia crítica del país."},
+{ id:25,label:"Crítica cultural",x:-420,y:60,layer:"politica",chapter:"inteligencia",meaning:"Reflexión sobre el ser mexicano."},
+{ id:48,label:"Tiempo circular",x:-60,y:520,layer:"metafisica",chapter:"inteligencia",meaning:"Visión ritual del tiempo."},
+{ id:49,label:"Tiempo histórico",x:120,y:520,layer:"historia",chapter:"inteligencia",meaning:"Conciencia lineal occidental."},
+{ id:50,label:"Mito",x:-420,y:-480,layer:"simbolo",chapter:"inteligencia",meaning:"Explicación simbólica del origen."},
+{ id:51,label:"Religiosidad",x:-520,y:-520,layer:"ritual",chapter:"inteligencia",meaning:"Relación emocional con lo sagrado."},
+{ id:52,label:"Sacralidad",x:-620,y:-520,layer:"metafisica",chapter:"inteligencia",meaning:"Presencia trascendente en lo cotidiano."},
+
+// ================= CAP 8 — MODERNIDAD =================
+{ id:26,label:"Modernidad",x:420,y:380,layer:"politica",chapter:"modernidad",meaning:"Ingreso conflictivo al mundo contemporáneo."},
+{ id:27,label:"Alienación moderna",x:260,y:420,layer:"metafisica",chapter:"modernidad",meaning:"Nueva forma de soledad."},
+{ id:28,label:"Autenticidad",x:100,y:360,layer:"metafisica",chapter:"modernidad",meaning:"Búsqueda del ser verdadero."},
+{ id:46,label:"Ciudad",x:520,y:480,layer:"politica",chapter:"modernidad",meaning:"Espacio moderno de anonimato."},
+{ id:47,label:"Individualismo",x:380,y:520,layer:"metafisica",chapter:"modernidad",meaning:"Separación creciente del individuo."},
+{ id:53,label:"Lenguaje popular",x:200,y:-160,layer:"lenguaje",chapter:"modernidad",meaning:"Expresión directa del inconsciente colectivo."},
+{ id:54,label:"Ironía",x:300,y:-220,layer:"lenguaje",chapter:"modernidad",meaning:"Defensa verbal indirecta."},
+{ id:55,label:"Humor",x:360,y:-300,layer:"lenguaje",chapter:"modernidad",meaning:"Forma de enfrentar la tragedia."}
+
+];
+
+//////////////////////////////////////////////////
+// RELACIONES (ejemplo estructural completo)
+//////////////////////////////////////////////////
+const edges=[
+{from:1,to:2,weight:10},
+{from:1,to:3,weight:10},
+{from:4,to:5,weight:8},
+{from:5,to:6,weight:7},
+{from:6,to:1,weight:9},
+{from:7,to:8,weight:8},
+{from:7,to:9,weight:9},
+{from:9,to:10,weight:7},
+{from:10,to:1,weight:9},
+{from:11,to:13,weight:7},
+{from:13,to:12,weight:8},
+{from:12,to:1,weight:8},
+{from:15,to:16,weight:9},
+{from:16,to:14,weight:9},
+{from:14,to:17,weight:10},
+{from:17,to:1,weight:9},
+{from:18,to:19,weight:8},
+{from:19,to:20,weight:9},
+{from:20,to:1,weight:8},
+{from:20,to:21,weight:7},
+{from:21,to:22,weight:8},
+{from:22,to:23,weight:8},
+{from:23,to:1,weight:7},
+{from:24,to:25,weight:8},
+{from:25,to:1,weight:7},
+{from:26,to:27,weight:8},
+{from:27,to:28,weight:9},
+{from:28,to:1,weight:10},
+{from:35,to:36,weight:8},
+{from:36,to:37,weight:9},
+{from:37,to:1,weight:8},
+{from:50,to:51,weight:6},
+{from:51,to:52,weight:7},
+{from:52,to:1,weight:8},
+{from:56,to:57,weight:6},
+{from:57,to:58,weight:8},
+{from:58,to:59,weight:9},
+{from:59,to:60,weight:10},
+{from:60,to:1,weight:10}
+];
+
+//////////////////////////////////////////////////
+// DIBUJO
+//////////////////////////////////////////////////
+function screenToWorld(x,y){
+return{
+x:(x-canvas.width/2-offsetX)/scale,
+y:(y-canvas.height/2-offsetY)/scale
+};
+}
+
+function getNodeAt(x,y){
+for(let n of nodes){
+let dx=x-n.x,dy=y-n.y;
+if(Math.sqrt(dx*dx+dy*dy)<38)return n;
+}
+return null;
+}
+
+function draw(){
+ctx.clearRect(0,0,canvas.width,canvas.height);
+ctx.save();
+ctx.translate(canvas.width/2+offsetX,canvas.height/2+offsetY);
+ctx.scale(scale,scale);
+
+edges.forEach(e=>{
+const a=nodes.find(n=>n.id===e.from);
+const b=nodes.find(n=>n.id===e.to);
+
+ctx.beginPath();
+ctx.moveTo(a.x,a.y);
+ctx.lineTo(b.x,b.y);
+ctx.strokeStyle=`rgba(0,200,255,${e.weight/10})`;
+ctx.lineWidth=e.weight/2;
+ctx.stroke();
+
+ctx.fillStyle="#00ffff";
+ctx.font="14px Verdana";
+ctx.fillText(e.weight,(a.x+b.x)/2,(a.y+b.y)/2);
+});
+
+nodes.forEach(n=>{
+ctx.beginPath();
+ctx.arc(n.x,n.y,38,0,Math.PI*2);
+ctx.fillStyle=layerColors[n.layer];
+ctx.fill();
+ctx.strokeStyle="#fff";
+ctx.lineWidth=selectedNode===n?5:2;
+ctx.stroke();
+
+ctx.fillStyle="white";
+ctx.font="11px Verdana";
+ctx.textAlign="center";
+ctx.fillText(n.label,n.x,n.y+4);
+});
+
+ctx.restore();
+}
+
+//////////////////////////////////////////////////
+// EVENTOS
+//////////////////////////////////////////////////
+canvas.addEventListener("mousedown",e=>{
+const pos=screenToWorld(e.clientX,e.clientY);
+const node=getNodeAt(pos.x,pos.y);
+
+if(node){
+selectedNode=node;
+meaningBox.innerHTML="<b>"+node.label+"</b><br><br>"+node.meaning;
+draw();
+}else{
+dragging=true;
+startX=e.clientX-offsetX;
+startY=e.clientY-offsetY;
+}
+});
+
+canvas.addEventListener("mousemove",e=>{
+if(dragging){
+offsetX=e.clientX-startX;
+offsetY=e.clientY-startY;
+draw();
+}
+});
+
+canvas.addEventListener("mouseup",()=>{
+dragging=false;
+});
+
+canvas.addEventListener("wheel",e=>{
+e.preventDefault();
+scale+=e.deltaY*-0.001;
+scale=Math.min(Math.max(.4,scale),4);
+draw();
+});
+
+draw();
+</script>
+</body>
+</html>
+ -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- 
+
+ <!DOCTYPE html>
+ <html>
+ <head>
+ <meta charset="UTF-8">
+ <title>Mapa Ontológico Integral — El laberinto de la soledad</title>
+ 
+ <style>
+ html,body{
+ margin:0;
+ padding:0;
+ overflow:hidden;
+ background:#0b0f14;
+ font-family:Arial;
+ }
+ canvas{display:block;}
+ 
+ #panel{
+ position:fixed;
+ top:10px;
+ left:10px;
+ background:rgba(0,0,0,.85);
+ padding:12px;
+ border-radius:8px;
+ color:white;
+ font-size:12px;
+ width:270px;
+ max-height:95vh;
+ overflow:auto;
+ }
+ 
+ button{
+ margin:3px 0;
+ padding:4px 6px;
+ width:100%;
+ cursor:pointer;
+ background:#1e1e1e;
+ color:white;
+ border:1px solid #333;
+ border-radius:4px;
+ }
+ 
+ button:hover{
+ background:#333;
+ }
+ 
+ #meaningBox{
+ margin-top:10px;
+ padding:8px;
+ background:#111;
+ border-radius:6px;
+ min-height:70px;
+ font-size:12px;
+ color:#9be7ff;
+ }
+ </style>
+ </head>
+ 
+ <body>
+ 
+ <div id="panel">
+ 
+ <b>Capítulos</b><br><br>
+ 
+ <button onclick="filterChapter('all')">Todos</button>
+ <button onclick="filterChapter('apendice')">Apéndice</button>
+ <button onclick="filterChapter('pachuco')">Pachuco</button>
+ <button onclick="filterChapter('mascaras')">Máscaras</button>
+ <button onclick="filterChapter('todos')">Todos Santos</button>
+ <button onclick="filterChapter('malinche')">Malinche</button>
+ <button onclick="filterChapter('conquista')">Conquista</button>
+ <button onclick="filterChapter('independencia')">Independencia</button>
+ <button onclick="filterChapter('inteligencia')">Inteligencia</button>
+ <button onclick="filterChapter('modernidad')">Modernidad</button>
+ 
+ <hr>
+ 
+ <b>Concepto seleccionado</b>
+ <div id="meaningBox">
+ Haz clic en un nodo para ver su significado ontológico.
+ </div>
+ 
+ </div>
+ 
+ <canvas id="canvas"></canvas>
+ 
+ <script>
+ const canvas=document.getElementById("canvas");
+ const ctx=canvas.getContext("3d");
+ canvas.width=innerWidth;
+ canvas.height=innerHeight;
+ 
+ let offsetX=0,offsetY=0,scale=1;
+ let selectedNode=null;
+ let dragging=false,startX,startY;
+ let activeChapter="all";
+ 
+ const meaningBox=document.getElementById("meaningBox");
+ 
+ //////////////////////////////////////////////////
+ // CAPAS
+ //////////////////////////////////////////////////
+ const layerColors={
+ identidad:"#2196F3",
+ simbolo:"#9C27B0",
+ historia:"#FF9800",
+ politica:"#4CAF50",
+ ritual:"#FFC107",
+ lenguaje:"#F44336",
+ metafisica:"#9E9E9E"
+ };
+ 
+ //////////////////////////////////////////////////
+ // NODOS (versión abreviada representativa)
+ //////////////////////////////////////////////////
+ const nodes=[
+// ================= APÉNDICE =================
+{ id:1,label:"Soledad",x:0,y:0,layer:"metafisica",chapter:"apendice",
+meaning:"Condición ontológica central del mexicano: conciencia de separación y ruptura con el mundo."},
+
+{ id:2,label:"Comunión",x:150,y:90,layer:"metafisica",chapter:"apendice",
+meaning:"Instante donde el individuo rompe su aislamiento mediante lo colectivo."},
+
+{ id:3,label:"Otredad",x:-150,y:90,layer:"metafisica",chapter:"apendice",
+meaning:"El mexicano se reconoce al confrontarse con el otro."},
+
+{ id:56,label:"Destino",x:-100,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Sensación de inevitabilidad histórica."},
+
+{ id:57,label:"Esperanza",x:80,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Apertura hacia reconciliación."},
+
+{ id:58,label:"Reconciliación",x:200,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Posibilidad de superar la escisión."},
+
+{ id:59,label:"Universalidad",x:340,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Integración del mexicano al mundo."},
+
+{ id:60,label:"Ser mexicano",x:0,y:700,layer:"metafisica",chapter:"apendice",
+meaning:"Síntesis dinámica de historia, símbolo y existencia."},
+
+// ================= CAP 1 — PACHUCO =================
+{ id:4,label:"Pachuco",x:-700,y:-260,layer:"identidad",chapter:"pachuco",meaning:"Figura límite que expresa negación identitaria."},
+{ id:5,label:"Extranjería",x:-580,y:-120,layer:"identidad",chapter:"pachuco",meaning:"No pertenecer plenamente a ningún mundo cultural."},
+{ id:6,label:"Negación cultural",x:-760,y:-80,layer:"simbolo",chapter:"pachuco",meaning:"Rechazo simbólico del origen."},
+{ id:32,label:"Rebeldía",x:-820,y:-240,layer:"identidad",chapter:"pachuco",meaning:"Afirmación mediante oposición."},
+{ id:33,label:"Desarraigo",x:-820,y:-140,layer:"metafisica",chapter:"pachuco",meaning:"Pérdida del vínculo histórico."},
+{ id:34,label:"Afirmación negativa",x:-640,y:-360,layer:"simbolo",chapter:"pachuco",meaning:"Construcción del yo negando."},
+
+// ================= CAP 2 — MÁSCARAS =================
+{ id:7,label:"Máscara",x:-260,y:-320,layer:"simbolo",chapter:"mascaras",meaning:"Defensa social contra la exposición interior."},
+{ id:8,label:"Silencio",x:40,y:-320,layer:"lenguaje",chapter:"mascaras",meaning:"Lenguaje negativo que protege la intimidad."},
+{ id:9,label:"Disimulo",x:-120,y:-180,layer:"simbolo",chapter:"mascaras",meaning:"Conducta social basada en ocultarse."},
+{ id:10,label:"Reserva",x:-260,y:-80,layer:"identidad",chapter:"mascaras",meaning:"Autocontrol emocional como norma cultural."},
+{ id:30,label:"Honor",x:-340,y:-420,layer:"identidad",chapter:"mascaras",meaning:"Valor asociado al control del yo."},
+{ id:31,label:"Simulación",x:-60,y:-420,layer:"simbolo",chapter:"mascaras",meaning:"Representación social protectora."},
+
+// ================= CAP 3 — TODOS SANTOS =================
+{ id:11,label:"Fiesta",x:-420,y:240,layer:"ritual",chapter:"todos",meaning:"Explosión colectiva que suspende el orden social."},
+{ id:12,label:"Muerte",x:-120,y:280,layer:"ritual",chapter:"todos",meaning:"Presencia familiar integrada a la vida mexicana."},
+{ id:13,label:"Ritual colectivo",x:-260,y:360,layer:"ritual",chapter:"todos",meaning:"Comunión social que elimina jerarquías."},
+{ id:35,label:"Sacrificio",x:-520,y:420,layer:"ritual",chapter:"todos",meaning:"Entrega simbólica al grupo."},
+{ id:36,label:"Catarsis",x:-300,y:460,layer:"ritual",chapter:"todos",meaning:"Liberación emocional colectiva."},
+{ id:37,label:"Dualidad vida-muerte",x:-80,y:420,layer:"metafisica",chapter:"todos",meaning:"Unidad simbólica entre existencia y fin."},
+
+// ================= CAP 4 — MALINCHE =================
+{ id:14,label:"La Malinche",x:260,y:140,layer:"historia",chapter:"malinche",meaning:"Símbolo del origen conflictivo del mexicano."},
+{ id:15,label:"Chingar",x:120,y:-80,layer:"lenguaje",chapter:"malinche",meaning:"Lenguaje de dominio y ruptura."},
+{ id:16,label:"Hijo de la Chingada",x:120,y:40,layer:"simbolo",chapter:"malinche",meaning:"Identidad marcada por una herida originaria."},
+{ id:17,label:"Herida histórica",x:340,y:40,layer:"historia",chapter:"malinche",meaning:"Trauma simbólico de la conquista."},
+{ id:29,label:"Vergüenza",x:240,y:-40,layer:"metafisica",chapter:"malinche",meaning:"Sentimiento profundo ligado al origen."},
+{ id:39,label:"Madre herida",x:420,y:-40,layer:"simbolo",chapter:"malinche",meaning:"Figura materna asociada al abandono."},
+
+// ================= CAP 5 — CONQUISTA =================
+{ id:18,label:"Conquista",x:520,y:-140,layer:"historia",chapter:"conquista",meaning:"Evento fundador de la ruptura cultural."},
+{ id:19,label:"Colonización",x:660,y:-40,layer:"historia",chapter:"conquista",meaning:"Imposición estructural europea."},
+{ id:20,label:"Mestizaje",x:520,y:40,layer:"identidad",chapter:"conquista",meaning:"Síntesis conflictiva de dos mundos."},
+{ id:38,label:"Violencia simbólica",x:420,y:140,layer:"historia",chapter:"conquista",meaning:"Interpretación cultural de la conquista."},
+{ id:40,label:"Identidad escindida",x:540,y:140,layer:"identidad",chapter:"conquista",meaning:"Ser dividido entre pasado y presente."},
+{ id:41,label:"Memoria histórica",x:600,y:-240,layer:"historia",chapter:"conquista",meaning:"Conciencia del pasado colectivo."},
+{ id:42,label:"Tradición",x:680,y:-320,layer:"historia",chapter:"conquista",meaning:"Continuidad simbólica cultural."},
+{ id:43,label:"Ruptura",x:760,y:-320,layer:"metafisica",chapter:"conquista",meaning:"Discontinuidad existencial."},
+
+// ================= CAP 6 — INDEPENDENCIA =================
+{ id:21,label:"Independencia",x:780,y:80,layer:"politica",chapter:"independencia",meaning:"Intento de afirmación nacional."},
+{ id:22,label:"Revolución",x:720,y:240,layer:"politica",chapter:"independencia",meaning:"Búsqueda violenta de justicia social."},
+{ id:23,label:"Proyecto nacional",x:600,y:320,layer:"politica",chapter:"independencia",meaning:"Intento moderno de identidad colectiva."},
+{ id:44,label:"Nacionalismo",x:840,y:180,layer:"politica",chapter:"independencia",meaning:"Intento de cohesión simbólica."},
+{ id:45,label:"Estado moderno",x:860,y:260,layer:"politica",chapter:"independencia",meaning:"Organización racional del poder."},
+
+// ================= CAP 7 — INTELIGENCIA =================
+{ id:24,label:"Intelectual mexicano",x:-520,y:-40,layer:"politica",chapter:"inteligencia",meaning:"Conciencia crítica del país."},
+{ id:25,label:"Crítica cultural",x:-420,y:60,layer:"politica",chapter:"inteligencia",meaning:"Reflexión sobre el ser mexicano."},
+{ id:48,label:"Tiempo circular",x:-60,y:520,layer:"metafisica",chapter:"inteligencia",meaning:"Visión ritual del tiempo."},
+{ id:49,label:"Tiempo histórico",x:120,y:520,layer:"historia",chapter:"inteligencia",meaning:"Conciencia lineal occidental."},
+{ id:50,label:"Mito",x:-420,y:-480,layer:"simbolo",chapter:"inteligencia",meaning:"Explicación simbólica del origen."},
+{ id:51,label:"Religiosidad",x:-520,y:-520,layer:"ritual",chapter:"inteligencia",meaning:"Relación emocional con lo sagrado."},
+{ id:52,label:"Sacralidad",x:-620,y:-520,layer:"metafisica",chapter:"inteligencia",meaning:"Presencia trascendente en lo cotidiano."},
+
+// ================= CAP 8 — MODERNIDAD =================
+{ id:26,label:"Modernidad",x:420,y:380,layer:"politica",chapter:"modernidad",meaning:"Ingreso conflictivo al mundo contemporáneo."},
+{ id:27,label:"Alienación moderna",x:260,y:420,layer:"metafisica",chapter:"modernidad",meaning:"Nueva forma de soledad."},
+{ id:28,label:"Autenticidad",x:100,y:360,layer:"metafisica",chapter:"modernidad",meaning:"Búsqueda del ser verdadero."},
+{ id:46,label:"Ciudad",x:520,y:480,layer:"politica",chapter:"modernidad",meaning:"Espacio moderno de anonimato."},
+{ id:47,label:"Individualismo",x:380,y:520,layer:"metafisica",chapter:"modernidad",meaning:"Separación creciente del individuo."},
+{ id:53,label:"Lenguaje popular",x:200,y:-160,layer:"lenguaje",chapter:"modernidad",meaning:"Expresión directa del inconsciente colectivo."},
+{ id:54,label:"Ironía",x:300,y:-220,layer:"lenguaje",chapter:"modernidad",meaning:"Defensa verbal indirecta."},
+{ id:55,label:"Humor",x:360,y:-300,layer:"lenguaje",chapter:"modernidad",meaning:"Forma de enfrentar la tragedia."}
+
+];
+
+//////////////////////////////////////////////////
+// RELACIONES (ejemplo estructural completo)
+//////////////////////////////////////////////////
+const edges=[
+{from:1,to:2,weight:10},
+{from:1,to:3,weight:10},
+{from:4,to:5,weight:8},
+{from:5,to:6,weight:7},
+{from:6,to:1,weight:9},
+{from:7,to:8,weight:8},
+{from:7,to:9,weight:9},
+{from:9,to:10,weight:7},
+{from:10,to:1,weight:9},
+{from:11,to:13,weight:7},
+{from:13,to:12,weight:8},
+{from:12,to:1,weight:8},
+{from:15,to:16,weight:9},
+{from:16,to:14,weight:9},
+{from:14,to:17,weight:10},
+{from:17,to:1,weight:9},
+{from:18,to:19,weight:8},
+{from:19,to:20,weight:9},
+{from:20,to:1,weight:8},
+{from:20,to:21,weight:7},
+{from:21,to:22,weight:8},
+{from:22,to:23,weight:8},
+{from:23,to:1,weight:7},
+{from:24,to:25,weight:8},
+{from:25,to:1,weight:7},
+{from:26,to:27,weight:8},
+{from:27,to:28,weight:9},
+{from:28,to:1,weight:10},
+{from:35,to:36,weight:8},
+{from:36,to:37,weight:9},
+{from:37,to:1,weight:8},
+{from:50,to:51,weight:6},
+{from:51,to:52,weight:7},
+{from:52,to:1,weight:8},
+{from:56,to:57,weight:6},
+{from:57,to:58,weight:8},
+{from:58,to:59,weight:9},
+{from:59,to:60,weight:10},
+{from:60,to:1,weight:10}
+];
+
+ 
+ //////////////////////////////////////////////////
+ // FILTRO
+ //////////////////////////////////////////////////
+ function filterChapter(ch){
+ activeChapter=ch;
+ draw();
+ }
+ 
+ //////////////////////////////////////////////////
+ // UTILIDADES
+ //////////////////////////////////////////////////
+ function screenToWorld(x,y){
+ return{
+ x:(x-canvas.width/2-offsetX)/scale,
+ y:(y-canvas.height/2-offsetY)/scale
+ };
+ }
+ 
+ function getNodeAt(x,y){
+ for(let n of nodes){
+ let dx=x-n.x,dy=y-n.y;
+ if(Math.sqrt(dx*dx+dy*dy)<38)return n;
+ }
+ return null;
+ }
+ 
+ //////////////////////////////////////////////////
+ // DIBUJO
+ //////////////////////////////////////////////////
+ function draw(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.save();
+ ctx.translate(canvas.width/2+offsetX,canvas.height/2+offsetY);
+ ctx.scale(scale,scale);
+ 
+ //////////////////// EDGES ////////////////////
+ edges.forEach(e=>{
+ const a=nodes.find(n=>n.id===e.from);
+ const b=nodes.find(n=>n.id===e.to);
+ if(!a||!b)return;
+ 
+ let active=(activeChapter==="all")||
+ (a.chapter===activeChapter||b.chapter===activeChapter);
+ 
+ ctx.beginPath();
+ ctx.moveTo(a.x,a.y);
+ ctx.lineTo(b.x,b.y);
+ ctx.strokeStyle=active
+ ?`rgba(0,200,255,${e.weight/10})`
+ :`rgba(0,200,255,0.05)`;
+ ctx.lineWidth=active?e.weight/2:1;
+ ctx.stroke();
+ });
+ 
+ //////////////////// NODES ////////////////////
+ nodes.forEach(n=>{
+ let active=(activeChapter==="all")||
+ (n.chapter===activeChapter);
+ 
+ ctx.globalAlpha=active?1:0.15;
+ 
+ ctx.beginPath();
+ ctx.arc(n.x,n.y,38,0,Math.PI*2);
+ ctx.fillStyle=layerColors[n.layer];
+ ctx.fill();
+ 
+ ctx.globalAlpha=1;
+ 
+ ctx.strokeStyle="#fff";
+ ctx.lineWidth=selectedNode===n?5:2;
+ ctx.stroke();
+ 
+ if(active){
+ ctx.fillStyle="white";
+ ctx.font="11px Verdana";
+ ctx.textAlign="center";
+ ctx.fillText(n.label,n.x,n.y+4);
+ }
+ });
+ 
+ ctx.restore();
+ }
+ 
+ //////////////////////////////////////////////////
+ // EVENTOS
+ //////////////////////////////////////////////////
+ canvas.addEventListener("mousedown",e=>{
+ const pos=screenToWorld(e.clientX,e.clientY);
+ const node=getNodeAt(pos.x,pos.y);
+ 
+ if(node){
+ selectedNode=node;
+ meaningBox.innerHTML="<b>"+node.label+
+ "</b><br><br>"+node.meaning;
+ draw();
+ }else{
+ dragging=true;
+ startX=e.clientX-offsetX;
+ startY=e.clientY-offsetY;
+ }
+ });
+ 
+ canvas.addEventListener("mousemove",e=>{
+ if(dragging){
+ offsetX=e.clientX-startX;
+ offsetY=e.clientY-startY;
+ draw();
+ }
+ });
+ 
+ canvas.addEventListener("mouseup",()=>{
+ dragging=false;
+ });
+ 
+ canvas.addEventListener("wheel",e=>{
+ e.preventDefault();
+ scale+=e.deltaY*-0.001;
+ scale=Math.min(Math.max(.4,scale),4);
+ draw();
+ });
+ 
+ draw();
+ </script>
+ </body>
+ </html
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ -->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ <!DOCTYPE html>
+ <html>
+ <head>
+ <meta charset="UTF-8">
+ <title>Mapa Ontológico Integral — El laberinto de la soledad</title>
+ 
+ <style>
+   html,body{
+   margin:0;
+   padding:0;
+   overflow:hidden;
+   background:#0b0f14;
+   font-family:Arial;
+   }
+   canvas{display:block;}
+   
+   #panel{
+   position:fixed;
+   top:10px;
+   left:10px;
+   background:rgba(0,0,0,.85);
+   padding:12px;
+   border-radius:8px;
+   color:white;
+   font-size:17px;
+   width:270px;
+   max-height:95vh;
+   overflow:auto;
+   }
+   
+   button{
+   margin:3px 0;
+   padding:4px 6px;
+   width:100%;
+   cursor:pointer;
+   background:#1e1e1e;
+   color:white;
+   border:1px solid #333;
+   border-radius:4px;
+   }
+   
+   button:hover{
+   background:#333;
+   }
+   
+   #meaningBox{
+   margin-top:10px;
+   padding:8px;
+   background:#111;
+   border-radius:6px;
+   min-height:70px;
+   font-size:15px;
+   color:#9be7ff;
+   }
+
+ </style>
+ </head>
+ 
+ <body>
+   
+ 
+ <div id="panel">
+ 
+ <b>Capítulos</b><br><br>
+ 
+ <button onclick="filterChapter('all')">Todos</button>
+ <button onclick="filterChapter('apendice')">Apéndice</button>
+ <button onclick="filterChapter('pachuco')">Pachuco</button>
+ <button onclick="filterChapter('mascaras')">Máscaras</button>
+ <button onclick="filterChapter('todos')">Todos Santos</button>
+ <button onclick="filterChapter('malinche')">Malinche</button>
+ <button onclick="filterChapter('conquista')">Conquista</button>
+ <button onclick="filterChapter('independencia')">Independencia</button>
+ <button onclick="filterChapter('inteligencia')">Inteligencia</button>
+ <button onclick="filterChapter('modernidad')">Modernidad</button>
+ 
+ <hr>
+ <br><br><br><br>
+ <b>Concepto seleccionado</b>
+ <div id="meaningBox">
+ Haz clic en un nodo para ver su significado ontológico.
+ </div>
+ 
+ </div>
+ 
+ <canvas id="canvas"></canvas>
+ 
+ <script>
+    const canvas=document.getElementById("canvas");
+    const ctx=canvas.getContext("2d");
+    canvas.width=innerWidth;
+    canvas.height=innerHeight;
+    
+    let offsetX=0,offsetY=0,scale=1;
+    let selectedNode=null;
+    let draggingCanvas=false;
+    let draggingNode=false;
+    let startX,startY;
+    let activeChapter="all";
+    
+    const meaningBox=document.getElementById("meaningBox");
+    
+  
+    const layerColors={
+     identidad:"#2196F3",
+     simbolo:"#9C27B0",
+     historia:"#FF9800",
+     politica:"#4CAF50",
+     ritual:"#FFC107",
+     lenguaje:"#F44336",
+     metafisica:"#9E9E9E"
+    };
+ 
+
+ const nodes=[
+
+{ id:1,label:"Soledad",x:0,y:0,layer:"metafisica",chapter:"apendice",
+meaning:"Condición ontológica central del mexicano: conciencia de separación y ruptura con el mundo."},
+
+{ id:2,label:"Comunión",x:150,y:90,layer:"metafisica",chapter:"apendice",
+meaning:"Instante donde el individuo rompe su aislamiento mediante lo colectivo."},
+
+{ id:3,label:"Otredad",x:-150,y:90,layer:"metafisica",chapter:"apendice",
+meaning:"El mexicano se reconoce al confrontarse con el otro."},
+
+{ id:56,label:"Destino",x:-100,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Sensación de inevitabilidad histórica."},
+
+{ id:57,label:"Esperanza",x:80,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Apertura hacia reconciliación."},
+
+{ id:58,label:"Reconciliación",x:200,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Posibilidad de superar la escisión."},
+
+{ id:59,label:"Universalidad",x:340,y:600,layer:"metafisica",chapter:"apendice",
+meaning:"Integración del mexicano al mundo."},
+
+{ id:60,label:"Ser mexicano",x:0,y:700,layer:"metafisica",chapter:"apendice",
+meaning:"Síntesis dinámica de historia, símbolo y existencia."},
+
+
+{ id:4,label:"Pachuco",x:-700,y:-260,layer:"identidad",chapter:"pachuco",meaning:"Figura límite que expresa negación identitaria."},
+{ id:5,label:"Extranjería",x:-580,y:-120,layer:"identidad",chapter:"pachuco",meaning:"No pertenecer plenamente a ningún mundo cultural."},
+{ id:6,label:"Negación cultural",x:-760,y:-80,layer:"simbolo",chapter:"pachuco",meaning:"Rechazo simbólico del origen."},
+{ id:32,label:"Rebeldía",x:-820,y:-240,layer:"identidad",chapter:"pachuco",meaning:"Afirmación mediante oposición."},
+{ id:33,label:"Desarraigo",x:-820,y:-140,layer:"metafisica",chapter:"pachuco",meaning:"Pérdida del vínculo histórico."},
+{ id:34,label:"Afirmación negativa",x:-640,y:-360,layer:"simbolo",chapter:"pachuco",meaning:"Construcción del yo negando."},
+
+
+{ id:7,label:"Máscara",x:-260,y:-320,layer:"simbolo",chapter:"mascaras",meaning:"Defensa social contra la exposición interior."},
+{ id:8,label:"Silencio",x:40,y:-320,layer:"lenguaje",chapter:"mascaras",meaning:"Lenguaje negativo que protege la intimidad."},
+{ id:9,label:"Disimulo",x:-120,y:-180,layer:"simbolo",chapter:"mascaras",meaning:"Conducta social basada en ocultarse."},
+{ id:10,label:"Reserva",x:-260,y:-80,layer:"identidad",chapter:"mascaras",meaning:"Autocontrol emocional como norma cultural."},
+{ id:30,label:"Honor",x:-340,y:-420,layer:"identidad",chapter:"mascaras",meaning:"Valor asociado al control del yo."},
+{ id:31,label:"Simulación",x:-60,y:-420,layer:"simbolo",chapter:"mascaras",meaning:"Representación social protectora."},
+
+
+{ id:11,label:"Fiesta",x:-420,y:240,layer:"ritual",chapter:"todos",meaning:"Explosión colectiva que suspende el orden social."},
+{ id:12,label:"Muerte",x:-120,y:280,layer:"ritual",chapter:"todos",meaning:"Presencia familiar integrada a la vida mexicana."},
+{ id:13,label:"Ritual colectivo",x:-260,y:360,layer:"ritual",chapter:"todos",meaning:"Comunión social que elimina jerarquías."},
+{ id:35,label:"Sacrificio",x:-520,y:420,layer:"ritual",chapter:"todos",meaning:"Entrega simbólica al grupo."},
+{ id:36,label:"Catarsis",x:-300,y:460,layer:"ritual",chapter:"todos",meaning:"Liberación emocional colectiva."},
+{ id:37,label:"Dualidad vida-muerte",x:-80,y:420,layer:"metafisica",chapter:"todos",meaning:"Unidad simbólica entre existencia y fin."},
+
+
+{ id:14,label:"La Malinche",x:260,y:140,layer:"historia",chapter:"malinche",meaning:"Símbolo del origen conflictivo del mexicano."},
+{ id:15,label:"Chingar",x:120,y:-80,layer:"lenguaje",chapter:"malinche",meaning:"Lenguaje de dominio y ruptura."},
+{ id:16,label:"Hijo de la Chingada",x:120,y:40,layer:"simbolo",chapter:"malinche",meaning:"Identidad marcada por una herida originaria."},
+{ id:17,label:"Herida histórica",x:340,y:40,layer:"historia",chapter:"malinche",meaning:"Trauma simbólico de la conquista."},
+{ id:29,label:"Vergüenza",x:240,y:-40,layer:"metafisica",chapter:"malinche",meaning:"Sentimiento profundo ligado al origen."},
+{ id:39,label:"Madre herida",x:420,y:-40,layer:"simbolo",chapter:"malinche",meaning:"Figura materna asociada al abandono."},
+
+
+{ id:18,label:"Conquista",x:520,y:-140,layer:"historia",chapter:"conquista",meaning:"Evento fundador de la ruptura cultural."},
+{ id:19,label:"Colonización",x:660,y:-40,layer:"historia",chapter:"conquista",meaning:"Imposición estructural europea."},
+{ id:20,label:"Mestizaje",x:520,y:40,layer:"identidad",chapter:"conquista",meaning:"Síntesis conflictiva de dos mundos."},
+{ id:38,label:"Violencia simbólica",x:420,y:140,layer:"historia",chapter:"conquista",meaning:"Interpretación cultural de la conquista."},
+{ id:40,label:"Identidad escindida",x:540,y:140,layer:"identidad",chapter:"conquista",meaning:"Ser dividido entre pasado y presente."},
+{ id:41,label:"Memoria histórica",x:600,y:-240,layer:"historia",chapter:"conquista",meaning:"Conciencia del pasado colectivo."},
+{ id:42,label:"Tradición",x:680,y:-320,layer:"historia",chapter:"conquista",meaning:"Continuidad simbólica cultural."},
+{ id:43,label:"Ruptura",x:760,y:-320,layer:"metafisica",chapter:"conquista",meaning:"Discontinuidad existencial."},
+
+
+{ id:21,label:"Independencia",x:780,y:80,layer:"politica",chapter:"independencia",meaning:"Intento de afirmación nacional."},
+{ id:22,label:"Revolución",x:720,y:240,layer:"politica",chapter:"independencia",meaning:"Búsqueda violenta de justicia social."},
+{ id:23,label:"Proyecto nacional",x:600,y:320,layer:"politica",chapter:"independencia",meaning:"Intento moderno de identidad colectiva."},
+{ id:44,label:"Nacionalismo",x:840,y:180,layer:"politica",chapter:"independencia",meaning:"Intento de cohesión simbólica."},
+{ id:45,label:"Estado moderno",x:860,y:260,layer:"politica",chapter:"independencia",meaning:"Organización racional del poder."},
+
+
+{ id:24,label:"Intelectual mexicano",x:-520,y:-40,layer:"politica",chapter:"inteligencia",meaning:"Conciencia crítica del país."},
+{ id:25,label:"Crítica cultural",x:-420,y:60,layer:"politica",chapter:"inteligencia",meaning:"Reflexión sobre el ser mexicano."},
+{ id:48,label:"Tiempo circular",x:-60,y:520,layer:"metafisica",chapter:"inteligencia",meaning:"Visión ritual del tiempo."},
+{ id:49,label:"Tiempo histórico",x:120,y:520,layer:"historia",chapter:"inteligencia",meaning:"Conciencia lineal occidental."},
+{ id:50,label:"Mito",x:-420,y:-480,layer:"simbolo",chapter:"inteligencia",meaning:"Explicación simbólica del origen."},
+{ id:51,label:"Religiosidad",x:-520,y:-520,layer:"ritual",chapter:"inteligencia",meaning:"Relación emocional con lo sagrado."},
+{ id:52,label:"Sacralidad",x:-620,y:-520,layer:"metafisica",chapter:"inteligencia",meaning:"Presencia trascendente en lo cotidiano."},
+
+
+{ id:26,label:"Modernidad",x:420,y:380,layer:"politica",chapter:"modernidad",meaning:"Ingreso conflictivo al mundo contemporáneo."},
+{ id:27,label:"Alienación moderna",x:260,y:420,layer:"metafisica",chapter:"modernidad",meaning:"Nueva forma de soledad."},
+{ id:28,label:"Autenticidad",x:100,y:360,layer:"metafisica",chapter:"modernidad",meaning:"Búsqueda del ser verdadero."},
+{ id:46,label:"Ciudad",x:520,y:480,layer:"politica",chapter:"modernidad",meaning:"Espacio moderno de anonimato."},
+{ id:47,label:"Individualismo",x:380,y:520,layer:"metafisica",chapter:"modernidad",meaning:"Separación creciente del individuo."},
+{ id:53,label:"Lenguaje popular",x:200,y:-160,layer:"lenguaje",chapter:"modernidad",meaning:"Expresión directa del inconsciente colectivo."},
+{ id:54,label:"Ironía",x:300,y:-220,layer:"lenguaje",chapter:"modernidad",meaning:"Defensa verbal indirecta."},
+{ id:55,label:"Humor",x:360,y:-300,layer:"lenguaje",chapter:"modernidad",meaning:"Forma de enfrentar la tragedia."}
+
+];
+
+const edges=[
+{from:1,to:2,weight:10},
+{from:1,to:3,weight:10},
+{from:2,to:11,weight:8},
+{from:3,to:4,weight:7},
+
+
+{from:4,to:5,weight:8},
+{from:5,to:6,weight:7},
+{from:6,to:33,weight:8},
+{from:33,to:1,weight:9},
+{from:32,to:4,weight:7},
+{from:34,to:4,weight:8},
+
+
+{from:7,to:8,weight:8},
+{from:7,to:9,weight:9},
+{from:9,to:10,weight:7},
+{from:30,to:7,weight:7},
+{from:31,to:7,weight:8},
+{from:10,to:1,weight:9},
+
+
+{from:11,to:13,weight:7},
+{from:13,to:12,weight:8},
+{from:12,to:37,weight:9},
+{from:35,to:36,weight:8},
+{from:36,to:1,weight:8},
+{from:37,to:1,weight:9},
+
+
+{from:15,to:16,weight:9},
+{from:16,to:14,weight:9},
+{from:14,to:17,weight:10},
+{from:17,to:29,weight:8},
+{from:29,to:1,weight:9},
+{from:39,to:14,weight:8},
+
+
+{from:18,to:19,weight:8},
+{from:19,to:20,weight:9},
+{from:20,to:40,weight:8},
+{from:40,to:1,weight:8},
+{from:41,to:18,weight:7},
+{from:42,to:41,weight:7},
+{from:43,to:18,weight:8},
+{from:38,to:18,weight:9},
+
+
+{from:21,to:22,weight:8},
+{from:22,to:23,weight:8},
+{from:23,to:44,weight:7},
+{from:44,to:45,weight:8},
+{from:45,to:1,weight:7},
+
+
+{from:24,to:25,weight:8},
+{from:25,to:1,weight:7},
+{from:48,to:49,weight:8},
+{from:50,to:51,weight:6},
+{from:51,to:52,weight:7},
+{from:52,to:1,weight:8},
+
+
+{from:26,to:27,weight:8},
+{from:27,to:28,weight:9},
+{from:28,to:1,weight:10},
+{from:46,to:47,weight:7},
+{from:47,to:27,weight:8},
+{from:53,to:54,weight:6},
+{from:54,to:55,weight:6},
+{from:55,to:1,weight:7},
+
+
+{from:56,to:57,weight:6},
+{from:57,to:58,weight:8},
+{from:58,to:59,weight:9},
+{from:59,to:60,weight:10},
+{from:60,to:1,weight:10}
+
+];
+
+
+function filterChapter(ch){
+activeChapter=ch;
+draw();
+}
+
+
+function screenToWorld(x,y){
+return{
+x:(x-canvas.width/2-offsetX)/scale,
+y:(y-canvas.height/2-offsetY)/scale
+};
+}
+
+function getNodeAt(x,y){
+for(let n of nodes){
+let dx=x-n.x,dy=y-n.y;
+if(Math.sqrt(dx*dx+dy*dy)<38)return n;
+}
+return null;
+}
+
+
+function drawTitle(){
+ctx.save();
+
+ctx.setTransform(1,0,0,1,0,0);
+
+ctx.fillStyle="white";
+ctx.font="bold 48px Courier New";
+ctx.textAlign="center";
+ctx.textBaseline="top";
+
+ctx.fillText(
+"EL LABERINTO DE LA SOLEDAD",
+canvas.width/2,
+20
+);
+
+ctx.restore();
+}
+
+
+function draw(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+ctx.save();
+ctx.translate(canvas.width/2+offsetX,canvas.height/2+offsetY);
+ctx.scale(scale,scale);
+
+edges.forEach(e=>{
+ const a=nodes.find(n=>n.id===e.from);
+ const b=nodes.find(n=>n.id===e.to);
+ if(!a||!b)return;
+
+ let active=(activeChapter==="all")||
+ (a.chapter===activeChapter||b.chapter===activeChapter);
+
+ ctx.beginPath();
+ ctx.moveTo(a.x,a.y);
+ ctx.lineTo(b.x,b.y);
+ ctx.strokeStyle=active
+ ?`rgba(0,200,255,${e.weight/10})`
+ :`rgba(0,200,255,0.05)`;
+ ctx.lineWidth=active?e.weight/2:1;
+ ctx.stroke();
+
+
+ if(active){
+   const midX=(a.x+b.x)/2;
+   const midY=(a.y+b.y)/2;
+
+   ctx.save();
+   ctx.fillStyle="rgba(0,0,0,0.7)";
+   ctx.fillRect(midX-12,midY-10,24,16);
+
+   ctx.fillStyle="#00ffff";
+   ctx.font="10px Verdana";
+   ctx.textAlign="center";
+   ctx.textBaseline="middle";
+   ctx.fillText(e.weight,midX,midY);
+   ctx.restore();
+ }
+});
+
+
+nodes.forEach(n=>{
+
+ctx.beginPath();
+ctx.arc(n.x,n.y,38,0,Math.PI*2);
+ctx.fillStyle=layerColors[n.layer];
+ctx.fill();
+
+ctx.strokeStyle="#fff";
+ctx.lineWidth=selectedNode===n?5:2;
+ctx.stroke();
+
+ctx.fillStyle="white";
+ctx.font="11px Verdana";
+ctx.textAlign="center";
+ctx.fillText(n.label,n.x,n.y+4);
+});
+
+ctx.restore();
+
+drawTitle(); 
+}
+
+
+canvas.addEventListener("mousedown",e=>{
+const pos=screenToWorld(e.clientX,e.clientY);
+const node=getNodeAt(pos.x,pos.y);
+
+if(node){
+selectedNode=node;
+draggingNode=true;
+meaningBox.innerHTML="<b>"+node.label+
+"</b><br><br>"+node.meaning;
+}else{
+draggingCanvas=true;
+startX=e.clientX-offsetX;
+startY=e.clientY-offsetY;
+}
+
+draw();
+});
+
+canvas.addEventListener("mousemove",e=>{
+if(draggingNode && selectedNode){
+const pos=screenToWorld(e.clientX,e.clientY);
+selectedNode.x=pos.x;
+selectedNode.y=pos.y;
+draw();
+}
+else if(draggingCanvas){
+offsetX=e.clientX-startX;
+offsetY=e.clientY-startY;
+draw();
+}
+});
+
+canvas.addEventListener("mouseup",()=>{
+draggingNode=false;
+draggingCanvas=false;
+});
+
+canvas.addEventListener("wheel",e=>{
+e.preventDefault();
+scale+=e.deltaY*-0.001;
+scale=Math.min(Math.max(.4,scale),4);
+draw();
+});
+
+draw();
+</script>
+
+
+ </body>
+ </html
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
